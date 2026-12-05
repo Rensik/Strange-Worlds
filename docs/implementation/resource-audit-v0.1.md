@@ -111,7 +111,7 @@ Reference:
 Reference:
 - [Curios API 1.21.1 NeoForge release](https://modrinth.com/mod/curios/version/9.6.0%2B1.21.1)
 
-## 5. Development and testing resources
+## 4. Development and testing resources
 
 ### Official NeoForge MDK
 
@@ -133,7 +133,7 @@ Use the built-in [NeoForge GameTest system](https://docs.neoforged.net/docs/1.21
 
 **Recommendation:** Add test scaffolding in the first project commit. Do not defer automated tests until after complex world state exists.
 
-## 4. Not selected / not yet justified
+## 5. Not selected / not yet justified
 
 The following are deliberately not dependencies at this stage:
 
