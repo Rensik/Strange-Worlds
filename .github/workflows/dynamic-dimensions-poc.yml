@@ -1,9 +1,6 @@
 name: Dynamic Dimensions POC
 
 on:
-  push:
-    branches:
-      - prototype/dynamic-dimensions
   pull_request:
     branches:
       - main
@@ -15,6 +12,10 @@ on:
       - '.gitmodules'
       - 'external/**'
       - '.github/workflows/dynamic-dimensions-poc.yml'
+
+concurrency:
+  group: dynamic-dimensions-poc-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
