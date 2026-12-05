@@ -78,8 +78,8 @@ public final class DimensionLifecycleGameTests {
                             "GameTest cleanup should delete its temporary dimension.");
                     catalog.forget(TEST_WORLD_ID);
                     helper.runAfterDelay(1, () -> {
-                        System.out.println("[STRANGE_WORLDS_POC] lifecycle test PASSED");
                         helper.succeed();
+                        System.out.println("[STRANGE_WORLDS_POC] lifecycle test PASSED");
                     });
                 });
             });
