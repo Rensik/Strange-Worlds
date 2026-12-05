@@ -31,7 +31,25 @@ Vanilla dimension JSON and world-generation resources describe dimensions and th
 
 ## 3. External library candidates
 
-### 3.1 Lithostitched
+### 3.1 Dynamic Dimensions
+
+- **Purpose:** Runtime creation, loading, unloading, and deletion of Minecraft dimensions.
+- **Source:** [Team Galacticraft / DynamicDimensions](https://github.com/TeamGalacticraft/DynamicDimensions)
+- **1.21.1 status found:** The `minecraft/1.21` branch targets Minecraft 1.21.1 and declares library version 0.10.0. The NeoForge module declares NeoForge 21.1.148 for development and a minimum NeoForge version of 21.1.
+- **License:** MIT.
+- **API verified in source:** `DynamicDimensionRegistry#from(MinecraftServer)`; `createDynamicDimension`; `loadDynamicDimension`; `unloadDynamicDimension`; and `deleteDynamicDimension`. The create/load APIs accept a dimension ID, chunk generator, and dimension type. The library's API documentation says newly registered dimensions are synchronized to clients.
+- **Persistence behavior:** Unloading saves the level to disk. Loading an existing ID restores prior level data. The library does not persist its own list of dynamic dimensions across server restarts; the integrating mod must save the catalog and load the dimensions again.
+- **Important caveats:** Dimension IDs and dimension types must be unique. Registration/removal may take one tick to complete. The create method overwrites previous data for the same ID; use the load method when restoring an existing world. Deleting a dimension removes its files and is destructive.
+- **Potential Strange Worlds use:** This directly addresses the requirement to discover and persist many strange worlds as additional dimensions in one save.
+- **Recommendation:** **Highest-priority proof-of-concept candidate.** Test it before writing any custom dimension lifecycle code. Do not approve it as a permanent dependency until persistence, restart recovery, multiplayer synchronization, unique identity/type allocation, custom chunk generators, and safe unload/reload all pass.
+- **Dependency note:** Its current NeoForge build declares Bad Packets as a runtime dependency. Confirm the exact published artifact and dependency packaging before integration. The repository also contains optional Sable integration; do not assume it is required for the basic API.
+
+References:
+- [Source repository and README/API usage](https://github.com/TeamGalacticraft/DynamicDimensions)
+- [Runtime registry API source](https://github.com/TeamGalacticraft/DynamicDimensions/blob/minecraft/1.21/common/src/main/java/dev/galacticraft/dynamicdimensions/api/DynamicDimensionRegistry.java)
+- [Current 1.21 branch build properties](https://github.com/TeamGalacticraft/DynamicDimensions/blob/minecraft/1.21/gradle.properties)
+
+### 3.2 Lithostitched
 
 - **Purpose:** Data-driven world-generation compatibility and configurability.
 - **Relevant features:** Biome modifiers, template-pool injectors, surface-rule modifiers, and other worldgen tooling.
@@ -46,7 +64,7 @@ References:
 - [1.21.1 file listings](https://www.curseforge.com/minecraft/mc-mods/lithostitched/files/all?page=1&pageSize=20&version=1.21.1)
 - [MIT-licensed 1.21.1 NeoForge release listing](https://modrinth.com/mod/lithostitched/version/1.5.4-neoforge-1.21.1)
 
-### 3.2 TerraBlender
+### 3.3 TerraBlender
 
 - **Purpose:** Compatibility-oriented biome addition and biome distribution.
 - **1.21.1 status found:** The project lists 1.21.1 and NeoForge support.
@@ -58,7 +76,7 @@ References:
 Reference:
 - [TerraBlender project](https://modrinth.com/mod/TerraBlender)
 
-### 3.3 GeckoLib
+### 3.4 GeckoLib
 
 - **Purpose:** 3D keyframe animation and rendering for entities, blocks, items, armor, and other animated models.
 - **1.21.1 status found:** NeoForge 1.21.1 supported; a 4.9.6 release was listed on CurseForge on November 30, 2026.
@@ -70,7 +88,7 @@ References:
 - [GeckoLib project and compatibility](https://modrinth.com/project/geckolib)
 - [GeckoLib 1.21.1 NeoForge files](https://www.curseforge.com/minecraft/mc-mods/geckolib/files)
 
-### 3.4 Patchouli
+### 3.5 Patchouli
 
 - **Purpose:** Data-driven in-game guidebook and documentation.
 - **1.21.1 status found:** Patchouli 1.21.1-93 NeoForge release listed March 8, 2026.
@@ -81,7 +99,7 @@ References:
 Reference:
 - [Patchouli 1.21.1 NeoForge files](https://www.curseforge.com/minecraft/mc-mods/patchouli/files/all?page=1&pageSize=20&version=1.21.1)
 
-### 3.5 Curios API
+### 3.6 Curios API
 
 - **Purpose:** Expandable accessory/equipment slots and integration API.
 - **1.21.1 status found:** NeoForge 1.21.1 release line; 9.6.0+1.21.1 was published November 18, 2026, with later 9.6.1 listing also found.
@@ -93,7 +111,7 @@ Reference:
 Reference:
 - [Curios API 1.21.1 NeoForge release](https://modrinth.com/mod/curios/version/9.6.0%2B1.21.1)
 
-## 4. Development and testing resources
+## 5. Development and testing resources
 
 ### Official NeoForge MDK
 
@@ -115,7 +133,7 @@ Use the built-in [NeoForge GameTest system](https://docs.neoforged.net/docs/1.21
 
 **Recommendation:** Add test scaffolding in the first project commit. Do not defer automated tests until after complex world state exists.
 
-## 5. Not selected / not yet justified
+## 4. Not selected / not yet justified
 
 The following are deliberately not dependencies at this stage:
 
@@ -148,6 +166,6 @@ Pin exact versions. Do not use floating or latest-version dependency declaration
 
 **Defer:** Patchouli for an optional in-game reference guide; Curios for optional accessory slots.
 
-**Do not solve with a library yet:** Runtime creation/persistence of an arbitrary number of strange dimensions. This is a core architecture risk requiring a focused prototype.
+**Prototype first:** Dynamic Dimensions is the leading candidate for runtime creation and lifecycle management of strange-world dimensions. Its persistence catalog, restart recovery, generator integration, and multiplayer synchronization still require a focused prototype.
 
 This audit is a snapshot of publicly listed 1.21.1 compatibility as of the research date. Re-check exact artifacts, source APIs, licenses, and required NeoForge versions when dependencies are actually added.
