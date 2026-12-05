@@ -31,7 +31,7 @@ Run these commands in a development world with permission level 2:
 - `/swpoc load` — restore a previously created sample world.
 - `/swpoc status` — report whether the world is known and currently loaded.
 
-The sample world uses a desert biome source with the Overworld noise settings. This isolates biome-source customization while keeping the first prototype small.
+The sample world uses a desert biome source with the registered vanilla Overworld noise settings. The generator reads that settings holder directly instead of copying the live Overworld generator, because GameTest servers can use a different generator for their test world. This keeps the sample profile deterministic across development and automated-test environments while isolating biome-source customization.
 
 ### Automated test
 
