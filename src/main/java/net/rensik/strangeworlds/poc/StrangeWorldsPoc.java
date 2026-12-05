@@ -27,6 +27,7 @@ import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -225,17 +226,16 @@ public final class StrangeWorldsPoc {
     }
 
     static ChunkGenerator createSampleGenerator(MinecraftServer server) {
-        ChunkGenerator overworldGenerator = server.overworld().getChunkSource().getGenerator();
-        if (overworldGenerator instanceof NoiseBasedChunkGenerator noiseGenerator) {
-            Holder<Biome> desert = server.registryAccess()
-                    .registryOrThrow(Registries.BIOME)
-                    .getHolderOrThrow(Biomes.DESERT);
-            return new NoiseBasedChunkGenerator(
-                    new FixedBiomeSource(desert), noiseGenerator.generatorSettings());
-        }
-
-        LOGGER.warn("Overworld does not use NoiseBasedChunkGenerator; using its generator unchanged for the POC.");
-        return overworldGenerator;
+        // Use the registered vanilla Overworld noise settings directly instead of copying
+        // the live Overworld generator. GameTest servers may use a non-noise Overworld
+        // generator, but this POC profile must remain the same in every run environment.
+        Holder<Biome> desert = server.registryAccess()
+                .registryOrThrow(Registries.BIOME)
+                .getHolderOrThrow(Biomes.DESERT);
+        var overworldNoiseSettings = server.registryAccess()
+                .registryOrThrow(Registries.NOISE_SETTINGS)
+                .getHolderOrThrow(NoiseGeneratorSettings.OVERWORLD);
+        return new NoiseBasedChunkGenerator(new FixedBiomeSource(desert), overworldNoiseSettings);
     }
 
     static DimensionType createSampleDimensionType() {
