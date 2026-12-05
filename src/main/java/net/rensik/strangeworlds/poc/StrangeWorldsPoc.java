@@ -1,0 +1,184 @@
+package net.rensik.strangeworlds.poc;
+
+import com.mojang.logging.LogUtils;
+import dev.galacticraft.dynamicdimensions.api.DynamicDimensionRegistry;
+import dev.galacticraft.dynamicdimensions.api.PlayerRemover;
+import dev.galacticraft.dynamicdimensions.api.event.DynamicDimensionLoadCallback;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.valueproviders.UniformInt;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.biome.FixedBiomeSource;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import org.slf4j.Logger;
+
+import java.util.OptionalLong;
+
+@Mod(StrangeWorldsPoc.MOD_ID)
+public final class StrangeWorldsPoc {
+    public static final String MOD_ID = "strangeworlds_poc";
+    public static final ResourceLocation SAMPLE_WORLD_ID =
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "sample_world");
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    public StrangeWorldsPoc(IEventBus modEventBus) {
+        NeoForge.EVENT_BUS.addListener(this::registerCommands);
+        modEventBus.addListener(this::registerGameTests);
+
+        // Dynamic Dimensions persists created dimension IDs in level metadata.
+        // Rebuild the generator/type when the same save is opened again.
+        DynamicDimensionLoadCallback.register((server, loader) -> {
+            ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, SAMPLE_WORLD_ID);
+            if (DynamicDimensionRegistry.from(server).dynamicDimensionExists(key)) {
+                ServerLevel loaded = loader.loadDynamicDimension(
+                        SAMPLE_WORLD_ID, createSampleGenerator(server), createSampleDimensionType());
+                if (loaded == null) {
+                    LOGGER.error("Failed to restore Strange Worlds prototype dimension {}", SAMPLE_WORLD_ID);
+                } else {
+                    LOGGER.info("Restored Strange Worlds prototype dimension: {}", loaded.dimension().location());
+                }
+            }
+        });
+    }
+
+    private void registerGameTests(RegisterGameTestsEvent event) {
+        event.register(DimensionLifecycleGameTests.class);
+    }
+
+    private void registerCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("swpoc")
+                .requires(source -> source.hasPermission(2))
+                .then(Commands.literal("create").executes(context ->
+                        create(context.getSource().getServer(), context.getSource())))
+                .then(Commands.literal("visit").executes(context ->
+                        visit(context.getSource().getServer(), context.getSource().getPlayerOrException())))
+                .then(Commands.literal("unload").executes(context ->
+                        unload(context.getSource().getServer(), context.getSource())))
+                .then(Commands.literal("load").executes(context ->
+                        load(context.getSource().getServer(), context.getSource())))
+                .then(Commands.literal("status").executes(context ->
+                        status(context.getSource().getServer(), context.getSource()))));
+    }
+
+    private static int create(MinecraftServer server, net.minecraft.commands.CommandSourceStack source) {
+        DynamicDimensionRegistry registry = DynamicDimensionRegistry.from(server);
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, SAMPLE_WORLD_ID);
+        if (server.getLevel(key) != null) {
+            source.sendSuccess(() -> Component.literal("The sample dimension is already loaded."), true);
+            return 0;
+        }
+
+        ServerLevel level = registry.dynamicDimensionExists(key)
+                ? registry.loadDynamicDimension(SAMPLE_WORLD_ID, createSampleGenerator(server), createSampleDimensionType())
+                : registry.createDynamicDimension(SAMPLE_WORLD_ID, createSampleGenerator(server), createSampleDimensionType());
+
+        if (level == null) {
+            source.sendFailure(Component.literal("Dynamic Dimensions could not create/load the sample dimension. Check the log."));
+            return 0;
+        }
+
+        source.sendSuccess(() -> Component.literal("Sample dimension created. Run /swpoc visit after the next tick."), true);
+        return 1;
+    }
+
+    private static int visit(MinecraftServer server, ServerPlayer player) {
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, SAMPLE_WORLD_ID);
+        ServerLevel level = server.getLevel(key);
+        if (level == null) {
+            player.sendSystemMessage(Component.literal("The sample dimension is not loaded. Run /swpoc create or /swpoc load first."));
+            return 0;
+        }
+
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 0, 0) + 1;
+        player.teleportTo(level, 0.5, y, 0.5, player.getYRot(), player.getXRot());
+        player.sendSystemMessage(Component.literal("Entered the Strange Worlds sample dimension."));
+        return 1;
+    }
+
+    private static int unload(MinecraftServer server, net.minecraft.commands.CommandSourceStack source) {
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, SAMPLE_WORLD_ID);
+        if (server.getLevel(key) == null) {
+            source.sendFailure(Component.literal("The sample dimension is not currently loaded."));
+            return 0;
+        }
+
+        boolean unloaded = DynamicDimensionRegistry.from(server)
+                .unloadDynamicDimension(SAMPLE_WORLD_ID, PlayerRemover.DEFAULT);
+        source.sendSuccess(() -> Component.literal(unloaded
+                ? "Sample dimension unloaded and saved. Its world data was retained."
+                : "The sample dimension could not be unloaded."), true);
+        return unloaded ? 1 : 0;
+    }
+
+    private static int load(MinecraftServer server, net.minecraft.commands.CommandSourceStack source) {
+        DynamicDimensionRegistry registry = DynamicDimensionRegistry.from(server);
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, SAMPLE_WORLD_ID);
+        if (server.getLevel(key) != null) {
+            source.sendSuccess(() -> Component.literal("The sample dimension is already loaded."), true);
+            return 0;
+        }
+        if (!registry.dynamicDimensionExists(key)) {
+            source.sendFailure(Component.literal("No saved sample dimension exists yet. Run /swpoc create first."));
+            return 0;
+        }
+
+        ServerLevel level = registry.loadDynamicDimension(
+                SAMPLE_WORLD_ID, createSampleGenerator(server), createSampleDimensionType());
+        source.sendSuccess(() -> Component.literal(level == null
+                ? "The sample dimension could not be restored."
+                : "Sample dimension restored from saved world data."), true);
+        return level == null ? 0 : 1;
+    }
+
+    private static int status(MinecraftServer server, net.minecraft.commands.CommandSourceStack source) {
+        DynamicDimensionRegistry registry = DynamicDimensionRegistry.from(server);
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, SAMPLE_WORLD_ID);
+        boolean known = registry.dynamicDimensionExists(key);
+        boolean loaded = server.getLevel(key) != null;
+        source.sendSuccess(() -> Component.literal(
+                "Sample world: known=" + known + ", loaded=" + loaded + ", id=" + SAMPLE_WORLD_ID), false);
+        return 1;
+    }
+
+    static ChunkGenerator createSampleGenerator(MinecraftServer server) {
+        ChunkGenerator overworldGenerator = server.overworld().getChunkSource().getGenerator();
+        if (overworldGenerator instanceof NoiseBasedChunkGenerator noiseGenerator) {
+            Holder<Biome> desert = server.registryAccess()
+                    .registryOrThrow(Registries.BIOME)
+                    .getHolderOrThrow(Biomes.DESERT);
+            return new NoiseBasedChunkGenerator(
+                    new FixedBiomeSource(desert), noiseGenerator.generatorSettings());
+        }
+
+        LOGGER.warn("Overworld does not use NoiseBasedChunkGenerator; using its generator unchanged for the POC.");
+        return overworldGenerator;
+    }
+
+    static DimensionType createSampleDimensionType() {
+        // A fresh DimensionType instance is required for each dynamic dimension.
+        return new DimensionType(
+                OptionalLong.empty(), true, false, false, true, 1.0,
+                false, false, -64, 384, 384, BlockTags.INFINIBURN_OVERWORLD,
+                BuiltinDimensionTypes.OVERWORLD_EFFECTS, 0.0F,
+                new DimensionType.MonsterSettings(false, true, UniformInt.of(0, 7), 0));
+    }
+}
