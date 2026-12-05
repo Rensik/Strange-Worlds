@@ -24,6 +24,9 @@ permissions:
 jobs:
   build-and-gametest:
     runs-on: ubuntu-latest
+    env:
+      GITHUB_ACTOR: ${{ github.actor }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -38,18 +41,12 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Build and run lifecycle GameTests
-        env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
           ./gradlew --no-daemon --console=plain build runGameTestServer 2>&1 | tee gametest-output.log
           grep -Fq "[STRANGE_WORLDS_POC] lifecycle test STARTED" gametest-output.log
           grep -Fq "[STRANGE_WORLDS_POC] lifecycle test PASSED" gametest-output.log
       - name: Verify dimension persistence across full server restart
-        env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
           mkdir -p run/restart-test
