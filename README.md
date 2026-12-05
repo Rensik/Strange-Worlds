@@ -35,7 +35,11 @@ The sample world uses a desert biome source with the Overworld noise settings. T
 
 ### Automated test
 
-`./gradlew runGameTestServer` runs the lifecycle test: it creates a dynamic dimension, checks its biome source, writes and saves a marker block, unloads and reloads the dimension, verifies the marker survived, checks catalog serialization, and deletes only the temporary test dimension. The test is registered through `RegisterGameTestsEvent`; its method is static and explicitly declares the mod namespace. It emits STARTED and PASSED markers. CI requires both markers, so a server launch that exits successfully without running the test is treated as a failure.
+`./gradlew runGameTestServer` runs the lifecycle test: it creates a dynamic dimension, checks its biome source, writes and saves a marker block, unloads and reloads the dimension, verifies the marker survived, checks catalog serialization, and deletes only the temporary test dimension.
+
+The test is registered through `RegisterGameTestsEvent` and its method is static. NeoForge uses the annotation's `templateNamespace` both to identify the test namespace and to resolve its structure template. This POC deliberately uses the existing `minecraft:dimensionlifecyclegametests.empty` template, so the annotation uses `templateNamespace = "minecraft"` and the run configurations explicitly enable both `strangeworlds_poc` and `minecraft` GameTest namespaces. The template name itself contains no namespace separator.
+
+The test emits STARTED and PASSED markers. CI requires both markers, so a server launch that exits successfully without running the test is treated as a failure.
 
 ### Restart test
 
