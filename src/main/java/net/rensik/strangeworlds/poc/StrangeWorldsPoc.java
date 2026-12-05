@@ -7,6 +7,7 @@ import dev.galacticraft.dynamicdimensions.api.event.DynamicDimensionLoadCallback
 import net.minecraft.commands.Commands;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -20,6 +21,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.FixedBiomeSource;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -33,6 +35,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 
 import java.util.Map;
@@ -46,9 +49,17 @@ public final class StrangeWorldsPoc {
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "sample_world");
     private static final Logger LOGGER = LogUtils.getLogger();
     static final String SAMPLE_PROFILE = "desert_noise_v1";
+    private static final String RESTART_TEST_PROPERTY = "strangeworlds.restartTest";
+    private static final ResourceLocation RESTART_TEST_WORLD_ID =
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "restart_persistence_test");
+    private static final BlockPos RESTART_TEST_MARKER = new BlockPos(17, 100, -23);
+    private static boolean restartTestComplete;
+    private static boolean restartTestCreationRequested;
+    private static int restartTestTicks;
 
     public StrangeWorldsPoc(IEventBus modEventBus) {
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
+        NeoForge.EVENT_BUS.addListener(this::runRestartPersistenceTest);
         modEventBus.addListener(this::registerGameTests);
 
         // Dynamic Dimensions does not persist its own world catalog. Strange Worlds does.
@@ -70,6 +81,88 @@ public final class StrangeWorldsPoc {
                 }
             }
         });
+    }
+
+    /**
+     * CI-only two-process persistence test. The first server process creates and saves a
+     * dynamic dimension, then exits normally. A second process must restore it from the
+     * mod-owned SavedData catalog and find the marker block in its saved chunk.
+     */
+    private void runRestartPersistenceTest(ServerTickEvent.Post event) {
+        String mode = System.getProperty(RESTART_TEST_PROPERTY, "");
+        if (mode.isBlank() || restartTestComplete) {
+            return;
+        }
+
+        MinecraftServer server = event.getServer();
+        if (++restartTestTicks > 200) {
+            failRestartPersistenceTest(server, "Timed out waiting for the dynamic dimension.");
+            return;
+        }
+
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, RESTART_TEST_WORLD_ID);
+        ServerLevel level = server.getLevel(key);
+
+        if ("prepare".equals(mode)) {
+            if (!restartTestCreationRequested) {
+                WorldCatalogData catalog = getWorldCatalog(server);
+                if (catalog.contains(RESTART_TEST_WORLD_ID) || level != null) {
+                    failRestartPersistenceTest(server, "Test dimension already exists; refusing to overwrite it.");
+                    return;
+                }
+
+                ServerLevel created = DynamicDimensionRegistry.from(server).createDynamicDimension(
+                        RESTART_TEST_WORLD_ID,
+                        createSampleGenerator(server),
+                        createSampleDimensionType());
+                if (created == null) {
+                    failRestartPersistenceTest(server, "Dynamic Dimensions could not create the restart-test world.");
+                    return;
+                }
+
+                catalog.remember(RESTART_TEST_WORLD_ID, SAMPLE_PROFILE);
+                restartTestCreationRequested = true;
+                LOGGER.info("[STRANGE_WORLDS_POC] restart persistence creation requested");
+                return;
+            }
+
+            if (level == null) {
+                return;
+            }
+
+            level.getChunkAt(RESTART_TEST_MARKER);
+            level.setBlock(RESTART_TEST_MARKER, Blocks.DIAMOND_BLOCK.defaultBlockState(), 3);
+            level.save(null, true, false);
+            LOGGER.info("[STRANGE_WORLDS_POC] restart persistence PREPARED");
+            restartTestComplete = true;
+            server.halt(false);
+            return;
+        }
+
+        if ("verify".equals(mode)) {
+            if (level == null) {
+                return;
+            }
+
+            level.getChunkAt(RESTART_TEST_MARKER);
+            if (!level.getBlockState(RESTART_TEST_MARKER).is(Blocks.DIAMOND_BLOCK)) {
+                failRestartPersistenceTest(server, "Marker block was not restored after process restart.");
+                return;
+            }
+
+            LOGGER.info("[STRANGE_WORLDS_POC] restart persistence PASSED");
+            restartTestComplete = true;
+            server.halt(false);
+            return;
+        }
+
+        failRestartPersistenceTest(server, "Unknown restart-test mode: " + mode);
+    }
+
+    private static void failRestartPersistenceTest(MinecraftServer server, String reason) {
+        LOGGER.error("[STRANGE_WORLDS_POC] restart persistence FAILED: {}", reason);
+        restartTestComplete = true;
+        server.halt(false);
     }
 
     private void registerGameTests(RegisterGameTestsEvent event) {
