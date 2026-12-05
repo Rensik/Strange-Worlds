@@ -45,6 +45,8 @@ The test emits STARTED and PASSED markers. CI requires both markers, so a server
 
 Dynamic Dimensions does **not** persist its own list of created dimensions across restarts. The POC stores dimension IDs and their generation-profile IDs in a mod-owned `SavedData` catalog attached to the Overworld. A `DynamicDimensionLoadCallback` reads that catalog and explicitly reloads each known dimension with its recorded profile.
 
+CI automates the full process restart using an isolated dedicated-server run directory. The `prepare` process creates the test dimension, writes a diamond-block marker, and shuts down normally. The `verify` process starts against the same save, then requires the restored dimension and marker block to exist. The workflow requires explicit PREPARED and PASSED log markers, so a server that merely starts or exits without completing the check does not count as a pass.
+
 Manual restart check:
 1. Clone with `git clone --recurse-submodules`, or run `git submodule update --init --recursive` in an existing checkout.
 2. Start a fresh development world.
@@ -59,7 +61,7 @@ Manual restart check:
 
 - This is a single fixed sample dimension, not the final arbitrary world catalog.
 - The generator reuses the Overworld noise settings and changes the biome source to desert. It does not yet implement Strange Worlds' different physical laws.
-- The automated lifecycle test currently covers create, biome lookup, save, unload, reload, marker persistence, catalog serialization, and cleanup within one server process. Full process-restart persistence still requires the manual check below.
+- The automated lifecycle GameTest covers create, biome lookup, save, unload, reload, marker persistence, catalog serialization, and cleanup within one server process. CI also runs a separate dedicated-server restart test: one server process creates the dimension and saves a marker, shuts down normally, and a second process must restore the dimension from the Overworld catalog and find that marker. This verifies process-restart persistence rather than only unload/reload within one process.
 - Dedicated-server multiplayer synchronization and multiple simultaneous dynamic worlds still require verification.
 - No production gameplay, portal, convergence, or sponge systems are included.
 - Dynamic Dimensions uses internal Minecraft access and must be evaluated for compatibility and long-term maintenance before approval as a permanent dependency.
