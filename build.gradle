@@ -14,6 +14,15 @@ repositories {
         url = uri("https://maven.bai.lol")
         content { includeGroup("lol.bai") }
     }
+    maven {
+        url = uri("https://maven.pkg.github.com/teamgalacticraft/dynamicdimensions")
+        if (System.getenv("GITHUB_TOKEN") != null) {
+            credentials {
+                username = System.getenv("GITHUB_ACTOR") ?: "github-actions"
+                password = System.getenv("GITHUB_TOKEN")
+            }
+        }
+    }
     maven { url = uri("https://repo.terradevelopment.net/repository/maven-releases") }
 }
 neoForge {
