@@ -40,7 +40,11 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew --no-daemon build runGameTestServer
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain build runGameTestServer 2>&1 | tee gametest-output.log
+          grep -Fq "[STRANGE_WORLDS_POC] lifecycle test STARTED" gametest-output.log
+          grep -Fq "[STRANGE_WORLDS_POC] lifecycle test PASSED" gametest-output.log
       - name: Upload prototype mod
         uses: actions/upload-artifact@v4
         with:
