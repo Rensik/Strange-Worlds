@@ -47,6 +47,9 @@ jobs:
           grep -Fq "[STRANGE_WORLDS_POC] lifecycle test STARTED" gametest-output.log
           grep -Fq "[STRANGE_WORLDS_POC] lifecycle test PASSED" gametest-output.log
       - name: Verify dimension persistence across full server restart
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
           mkdir -p run/restart-test
