@@ -42,7 +42,7 @@ neoForge {
     }
 }
 dependencies {
-    implementation "dev.galacticraft.dynamicdimensions-neoforge:0.10.0"
+    implementation "dev.galacticraft:dynamicdimensions-neoforge:0.10.0+40"
     runtimeOnly "lol.bai:badpackets:neo-0.8.2"
 }
 def generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
