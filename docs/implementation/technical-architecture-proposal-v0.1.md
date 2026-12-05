@@ -196,11 +196,13 @@ Do not assume that adding a new biome or changing a dimension type implements ar
 
 ## 8. Critical technical risk: runtime creation of strange dimensions
 
-The design expects strange worlds to be discovered and persist as additional dimensions in the same save. Vanilla custom dimensions are data-driven and loaded as part of world configuration. This research has **not** established a supported NeoForge 1.21.1 API for creating an unlimited number of new dimension instances after a server has started.
+The design expects strange worlds to be discovered and persist as additional dimensions in the same save. Vanilla custom dimensions are data-driven and loaded as part of world configuration. Research has now identified **Dynamic Dimensions** (Team Galacticraft) as an existing MIT-licensed library with a NeoForge 1.21.1 implementation and an API for runtime dimension creation, loading, unloading, and deletion.
 
-This is an architecture gate, not a detail to postpone.
+Its 1.21 branch currently declares version 0.10.0 for Minecraft 1.21.1 and a minimum NeoForge version of 21.1. Its API accepts a chunk generator and dimension type, updates clients when dimensions are registered, and supports loading existing level data. Its README explicitly says the library does not remember dynamic dimensions across server restarts: Strange Worlds must persist the world identities and recreate/load their dimensions during startup. The API also documents unique-ID/type requirements and a possible one-tick delay. Creating an existing ID with the create method overwrites prior data; loading is the operation intended to preserve it.
 
-Before committing to the world model, build a small isolated proof-of-concept that answers:
+This is now the leading candidate for the runtime-dimension foundation, but it is **not yet approved as a dependency**. It uses internal access to Minecraft server behavior, so we must verify lifecycle, compatibility, and failure handling against our exact use case before relying on it.
+
+Before committing to the world model, build a small isolated proof-of-concept using Dynamic Dimensions first. Compare a custom implementation only if the library fails a required test. The proof-of-concept must answer:
 
 1. Can a new dimension be registered after server startup using supported 1.21.1 NeoForge/Minecraft APIs?
 2. Can it be safely loaded, entered, exited, unloaded, and reloaded?
@@ -214,7 +216,7 @@ If the answer is no or requires brittle internal manipulation, stop and compare 
 - A custom world-instance/storage layer that still integrates with Minecraft's world and entity systems.
 - Another supported architecture discovered through focused research.
 
-These alternatives are possibilities to investigate, not approved design changes. Do not silently replace the confirmed requirement that strange worlds are additional dimensions in the same save.
+Dynamic Dimensions is the preferred candidate to test first. These alternatives are fallbacks only if it cannot satisfy the requirements; they are possibilities to investigate, not approved design changes. Do not silently replace the confirmed requirement that strange worlds are additional dimensions in the same save.
 
 ## 9. Multiplayer and synchronization
 
@@ -290,3 +292,4 @@ This order is provisional and subject to the dimension proof-of-concept:
 - [NeoForge 1.21.1 Game Tests](https://docs.neoforged.net/docs/1.21.1/misc/gametest/)
 - [Official NeoForge 1.21.1 ModDevGradle MDK](https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle)
 - [Official NeoForge 1.21.1 NeoGradle MDK](https://github.com/NeoForgeMDKs/MDK-1.21.1-NeoGradle)
+- [Dynamic Dimensions source and runtime API (MIT)](https://github.com/TeamGalacticraft/DynamicDimensions)
