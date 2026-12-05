@@ -14,16 +14,7 @@ repositories {
         url = uri("https://maven.bai.lol")
         content { includeGroup("lol.bai") }
     }
-    maven {
-        url = uri("https://maven.pkg.github.com/teamgalacticraft/dynamicdimensions")
-        if (System.getenv("GITHUB_TOKEN") != null) {
-            credentials {
-                username = System.getenv("GITHUB_ACTOR") ?: "github-actions"
-                password = System.getenv("GITHUB_TOKEN")
-            }
-        }
-    }
-    maven { url = uri("https://repo.terradevelopment.net/repository/maven-releases") }
+
 }
 neoForge {
     version = project.neo_version
@@ -50,8 +41,11 @@ neoForge {
         "${mod_id}" { sourceSet(sourceSets.main) }
     }
 }
+def dynamicDimensionsDir = file("external/DynamicDimensions")
+def dynamicDimensionsJar = file("libs/dynamicdimensions-neoforge.jar")
+
 dependencies {
-    implementation "dev.galacticraft:dynamicdimensions-neoforge:0.10.0+40"
+    implementation files(dynamicDimensionsJar)
     runtimeOnly "lol.bai:badpackets:neo-0.8.2"
 }
 def generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
@@ -73,3 +67,33 @@ def generateModMetadata = tasks.register("generateModMetadata", ProcessResources
 sourceSets.main.resources.srcDir generateModMetadata
 neoForge.ideSyncTask generateModMetadata
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+tasks.register("buildDynamicDimensionsDependency", Exec) {
+    workingDir dynamicDimensionsDir
+    commandLine "./gradlew", "--no-daemon", ":neoforge:jar", "-x", "spotlessCheck"
+    environment "GITHUB_RUN_NUMBER", "40"
+    outputs.file(dynamicDimensionsJar)
+    outputs.upToDateWhen { false }
+
+    doFirst {
+        if (!file("external/DynamicDimensions/gradlew").exists()) {
+            throw new GradleException("Dynamic Dimensions submodule is missing. Run: git submodule update --init --recursive")
+        }
+    }
+
+    doLast {
+        def builtJar = file("${dynamicDimensionsDir}/neoforge/build/libs/dynamicdimensions-neoforge-0.10.0+40.jar")
+        if (!builtJar.exists()) {
+            throw new GradleException("Expected Dynamic Dimensions jar was not produced: " + builtJar)
+        }
+        copy {
+            from builtJar
+            into dynamicDimensionsJar.parentFile
+            rename { dynamicDimensionsJar.name }
+        }
+    }
+}
+
+tasks.named("compileJava").configure {
+    dependsOn("buildDynamicDimensionsDependency")
+}
