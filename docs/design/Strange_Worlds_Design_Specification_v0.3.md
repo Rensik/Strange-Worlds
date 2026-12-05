@@ -464,7 +464,7 @@ Physical discoveries are shared by default, but personal discoveries and researc
 
 Research records can be transported, traded, copied, and used collaboratively. Players may also choose to withhold information. Sharing a record does not automatically transfer samples, equipment, materials, or the practical ability to reproduce the result.
 
-## 18. Corruption, infection, and transformation
+## 11. Corruption, infection, and transformation
 
 ### 10.1 Definition
 
@@ -499,7 +499,7 @@ Fundamental transformations are permanent.
 
 Players cannot simply cleanse corruption and restore the original state. They can potentially prevent further spread, contain consequences, adapt to transformed environments, or allow another convergence to overwrite the affected region.
 
-## 11. Organisms and ecosystems
+## 12. Organisms and ecosystems
 
 Creatures should have meaningful ecological roles.
 
@@ -520,7 +520,7 @@ Organisms should respond to their environments and to other organisms. Dimension
 
 Imported species may become invasive or behave differently in another dimension. Organisms can adapt to another dimension or its influence. Usefulness does not automatically imply domestication or control.
 
-## 12. Player agency and progression
+## 13. Player agency and progression
 
 Players are not restricted to a predetermined class or profession.
 
@@ -549,7 +549,7 @@ Portal ownership and world management are shared by default, with configuration 
 
 Progression combines discovery and crafting. Neither is the exclusive progression path.
 
-## 13. Technology and combat
+## 14. Technology and combat
 
 Technology should develop through a combination of familiar Minecraft systems and discoveries from strange worlds.
 
@@ -568,7 +568,7 @@ Combat should remain compatible with Minecraft's visual and mechanical identity.
 
 Modern firearms are not a design requirement. Minecraft-native weapons, equipment, mechanical devices, anomalous abilities, and biological technologies are preferred directions to explore.
 
-## 14. Multiplayer and world persistence
+## 15. Multiplayer and world persistence
 
 Single-player and multiplayer are both first-class experiences.
 
@@ -578,7 +578,7 @@ Multiple players can participate in discovering, establishing, engineering, stab
 
 The server must remain authoritative over shared world state and convergence progression.
 
-## 15. Initial development direction
+## 16. Initial development direction
 
 The initial implementation should establish the foundational systems rather than attempt to deliver the entire content vision immediately.
 
@@ -600,7 +600,7 @@ Proposed development milestones:
 
 The architecture should allow additional dimensions, convergence types, organisms, anomalies, sponge behaviors, and technologies without requiring fundamental rewrites.
 
-## 16. Open design questions
+## 17. Open design questions
 
 These questions remain unresolved. They should not be treated as settled merely because the document describes the surrounding system.
 
@@ -680,7 +680,7 @@ These questions remain unresolved. They should not be treated as settled merely 
 - What happens to existing structures, terrain, and inhabitants?
 - How do players preserve useful results and prepare for unwanted consequences?
 
-## 17. Guiding principle
+## 18. Guiding principle
 
 The mod should make the world feel like a place that exists independently of the player, with its own ecosystems, processes, and consequences.
 
