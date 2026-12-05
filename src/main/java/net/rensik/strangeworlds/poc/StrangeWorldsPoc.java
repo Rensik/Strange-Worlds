@@ -6,13 +6,16 @@ import dev.galacticraft.dynamicdimensions.api.PlayerRemover;
 import dev.galacticraft.dynamicdimensions.api.event.DynamicDimensionLoadCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.world.level.Level;
@@ -31,6 +34,8 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.OptionalLong;
 
 @Mod(StrangeWorldsPoc.MOD_ID)
@@ -39,20 +44,26 @@ public final class StrangeWorldsPoc {
     public static final ResourceLocation SAMPLE_WORLD_ID =
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "sample_world");
     private static final Logger LOGGER = LogUtils.getLogger();
+    static final String SAMPLE_PROFILE = "desert_noise_v1";
 
     public StrangeWorldsPoc(IEventBus modEventBus) {
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
         modEventBus.addListener(this::registerGameTests);
 
-        // Dynamic Dimensions persists created dimension IDs in level metadata.
-        // Rebuild the generator/type when the same save is opened again.
+        // Dynamic Dimensions does not persist its own world catalog. Strange Worlds does.
+        // Restore each known world using the generation profile recorded in our SavedData.
         DynamicDimensionLoadCallback.register((server, loader) -> {
-            ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, SAMPLE_WORLD_ID);
-            if (DynamicDimensionRegistry.from(server).dynamicDimensionExists(key)) {
+            WorldCatalogData catalog = getWorldCatalog(server);
+            for (Map.Entry<String, String> entry : catalog.entries().entrySet()) {
+                ResourceLocation id = ResourceLocation.parse(entry.getKey());
+                if (!SAMPLE_PROFILE.equals(entry.getValue())) {
+                    LOGGER.error("Unknown generation profile '{}' for saved world {}", entry.getValue(), id);
+                    continue;
+                }
                 ServerLevel loaded = loader.loadDynamicDimension(
-                        SAMPLE_WORLD_ID, createSampleGenerator(server), createSampleDimensionType());
+                        id, createSampleGenerator(server), createSampleDimensionType());
                 if (loaded == null) {
-                    LOGGER.error("Failed to restore Strange Worlds prototype dimension {}", SAMPLE_WORLD_ID);
+                    LOGGER.error("Failed to restore Strange Worlds prototype dimension {}", id);
                 } else {
                     LOGGER.info("Restored Strange Worlds prototype dimension: {}", loaded.dimension().location());
                 }
@@ -81,13 +92,14 @@ public final class StrangeWorldsPoc {
 
     private static int create(MinecraftServer server, net.minecraft.commands.CommandSourceStack source) {
         DynamicDimensionRegistry registry = DynamicDimensionRegistry.from(server);
+        WorldCatalogData catalog = getWorldCatalog(server);
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, SAMPLE_WORLD_ID);
         if (server.getLevel(key) != null) {
             source.sendSuccess(() -> Component.literal("The sample dimension is already loaded."), true);
             return 0;
         }
 
-        ServerLevel level = registry.dynamicDimensionExists(key)
+        ServerLevel level = catalog.contains(SAMPLE_WORLD_ID)
                 ? registry.loadDynamicDimension(SAMPLE_WORLD_ID, createSampleGenerator(server), createSampleDimensionType())
                 : registry.createDynamicDimension(SAMPLE_WORLD_ID, createSampleGenerator(server), createSampleDimensionType());
 
@@ -96,7 +108,8 @@ public final class StrangeWorldsPoc {
             return 0;
         }
 
-        source.sendSuccess(() -> Component.literal("Sample dimension created. Run /swpoc visit after the next tick."), true);
+        catalog.remember(SAMPLE_WORLD_ID, SAMPLE_PROFILE);
+        source.sendSuccess(() -> Component.literal("Sample dimension created/loaded. Run /swpoc visit after the next tick."), true);
         return 1;
     }
 
@@ -131,12 +144,13 @@ public final class StrangeWorldsPoc {
 
     private static int load(MinecraftServer server, net.minecraft.commands.CommandSourceStack source) {
         DynamicDimensionRegistry registry = DynamicDimensionRegistry.from(server);
+        WorldCatalogData catalog = getWorldCatalog(server);
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, SAMPLE_WORLD_ID);
         if (server.getLevel(key) != null) {
             source.sendSuccess(() -> Component.literal("The sample dimension is already loaded."), true);
             return 0;
         }
-        if (!registry.dynamicDimensionExists(key)) {
+        if (!catalog.contains(SAMPLE_WORLD_ID)) {
             source.sendFailure(Component.literal("No saved sample dimension exists yet. Run /swpoc create first."));
             return 0;
         }
@@ -150,13 +164,64 @@ public final class StrangeWorldsPoc {
     }
 
     private static int status(MinecraftServer server, net.minecraft.commands.CommandSourceStack source) {
-        DynamicDimensionRegistry registry = DynamicDimensionRegistry.from(server);
+        WorldCatalogData catalog = getWorldCatalog(server);
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, SAMPLE_WORLD_ID);
-        boolean known = registry.dynamicDimensionExists(key);
+        boolean known = catalog.contains(SAMPLE_WORLD_ID);
         boolean loaded = server.getLevel(key) != null;
         source.sendSuccess(() -> Component.literal(
                 "Sample world: known=" + known + ", loaded=" + loaded + ", id=" + SAMPLE_WORLD_ID), false);
         return 1;
+    }
+
+    static WorldCatalogData getWorldCatalog(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(
+                WorldCatalogData.FACTORY, "strangeworlds_poc_world_catalog");
+    }
+
+    static final class WorldCatalogData extends SavedData {
+        private static final String PROFILES_KEY = "world_profiles";
+        static final SavedData.Factory<WorldCatalogData> FACTORY =
+                new SavedData.Factory<>(WorldCatalogData::new, WorldCatalogData::load, null);
+
+        private final Map<String, String> worldProfiles = new LinkedHashMap<>();
+
+        static WorldCatalogData load(CompoundTag tag, HolderLookup.Provider registries) {
+            WorldCatalogData data = new WorldCatalogData();
+            CompoundTag profiles = tag.getCompound(PROFILES_KEY);
+            for (String id : profiles.getAllKeys()) {
+                data.worldProfiles.put(id, profiles.getString(id));
+            }
+            return data;
+        }
+
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            CompoundTag profiles = new CompoundTag();
+            worldProfiles.forEach(profiles::putString);
+            tag.put(PROFILES_KEY, profiles);
+            return tag;
+        }
+
+        void remember(ResourceLocation id, String profile) {
+            String key = id.toString();
+            if (!profile.equals(worldProfiles.put(key, profile))) {
+                setDirty();
+            }
+        }
+
+        boolean contains(ResourceLocation id) {
+            return worldProfiles.containsKey(id.toString());
+        }
+
+        Map<String, String> entries() {
+            return Map.copyOf(worldProfiles);
+        }
+
+        void forget(ResourceLocation id) {
+            if (worldProfiles.remove(id.toString()) != null) {
+                setDirty();
+            }
+        }
     }
 
     static ChunkGenerator createSampleGenerator(MinecraftServer server) {
