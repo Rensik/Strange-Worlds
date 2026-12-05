@@ -29,6 +29,8 @@ neoForge {
         }
         server {
             server()
+            gameDirectory = project.file('run/restart-test')
+            systemProperty 'strangeworlds.restartTest', System.getProperty('strangeworlds.restartTest', '')
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', "${project.mod_id},minecraft"
         }
