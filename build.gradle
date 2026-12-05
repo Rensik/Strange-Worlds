@@ -1,0 +1,101 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.149'
+    id 'idea'
+}
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories {
+    mavenCentral()
+    maven {
+        url = uri("https://maven.bai.lol")
+        content { includeGroup("lol.bai") }
+    }
+
+}
+neoForge {
+    version = project.neo_version
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${project.mod_id},minecraft"
+        }
+        server {
+            server()
+            gameDirectory = project.file('run/restart-test')
+            systemProperty 'strangeworlds.restartTest', System.getProperty('strangeworlds.restartTest', '')
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${project.mod_id},minecraft"
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${project.mod_id},minecraft"
+        }
+    }
+    mods {
+        "${mod_id}" { sourceSet(sourceSets.main) }
+    }
+}
+def dynamicDimensionsDir = file("external/DynamicDimensions")
+def dynamicDimensionsJar = file("libs/dynamicdimensions-neoforge.jar")
+
+dependencies {
+    implementation files(dynamicDimensionsJar)
+    runtimeOnly "lol.bai:badpackets:neo-0.8.2"
+}
+def generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    def replaceProperties = [
+        minecraft_version: minecraft_version,
+        minecraft_version_range: minecraft_version_range,
+        neo_version: neo_version,
+        loader_version_range: loader_version_range,
+        mod_id: mod_id,
+        mod_name: mod_name,
+        mod_license: mod_license,
+        mod_version: mod_version
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+tasks.register("buildDynamicDimensionsDependency", Exec) {
+    workingDir dynamicDimensionsDir
+    commandLine "./gradlew", "--no-daemon", ":neoforge:jar", "-x", "spotlessCheck"
+    environment "GITHUB_RUN_NUMBER", "40"
+    outputs.file(dynamicDimensionsJar)
+    outputs.upToDateWhen { false }
+
+    doFirst {
+        if (!file("external/DynamicDimensions/gradlew").exists()) {
+            throw new GradleException("Dynamic Dimensions submodule is missing. Run: git submodule update --init --recursive")
+        }
+    }
+
+    doLast {
+        def builtJar = file("${dynamicDimensionsDir}/neoforge/build/libs/dynamicdimensions-neoforge-0.10.0+40.jar")
+        if (!builtJar.exists()) {
+            throw new GradleException("Expected Dynamic Dimensions jar was not produced: " + builtJar)
+        }
+        copy {
+            from builtJar
+            into dynamicDimensionsJar.parentFile
+            rename { dynamicDimensionsJar.name }
+        }
+    }
+}
+
+tasks.named("compileJava").configure {
+    dependsOn("buildDynamicDimensionsDependency")
+}

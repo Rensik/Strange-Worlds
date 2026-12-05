@@ -1,0 +1,72 @@
+name: Dynamic Dimensions POC
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'build.gradle'
+      - 'gradle.properties'
+      - 'settings.gradle'
+      - 'src/**'
+      - '.gitmodules'
+      - 'external/**'
+      - '.github/workflows/dynamic-dimensions-poc.yml'
+
+concurrency:
+  group: dynamic-dimensions-poc-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build-and-gametest:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_ACTOR: ${{ github.actor }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Build and run lifecycle GameTests
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain build runGameTestServer 2>&1 | tee gametest-output.log
+          grep -Fq "[STRANGE_WORLDS_POC] lifecycle test STARTED" gametest-output.log
+          grep -Fq "[STRANGE_WORLDS_POC] lifecycle test PASSED" gametest-output.log
+      - name: Verify dimension persistence across full server restart
+        run: |
+          set -o pipefail
+          mkdir -p run/restart-test
+          printf 'eula=true\n' > run/restart-test/eula.txt
+          cat > run/restart-test/server.properties <<'EOF'
+          level-name=restart-world
+          online-mode=false
+          server-port=25565
+          spawn-protection=0
+          max-tick-time=60000
+          motd=Strange Worlds restart persistence test
+          EOF
+          rm -rf run/restart-test/restart-world run/restart-test/restart-world_nether run/restart-test/restart-world_the_end
+          timeout 240s ./gradlew --no-daemon --console=plain -Dstrangeworlds.restartTest=prepare runServer 2>&1 | tee restart-prepare.log
+          grep -Fq "[STRANGE_WORLDS_POC] restart persistence PREPARED" restart-prepare.log
+          timeout 240s ./gradlew --no-daemon --console=plain -Dstrangeworlds.restartTest=verify runServer 2>&1 | tee restart-verify.log
+          grep -Fq "[STRANGE_WORLDS_POC] restart persistence PASSED" restart-verify.log
+      - name: Upload prototype mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: strange-worlds-dimension-poc
+          path: build/libs/*.jar
+          if-no-files-found: error
