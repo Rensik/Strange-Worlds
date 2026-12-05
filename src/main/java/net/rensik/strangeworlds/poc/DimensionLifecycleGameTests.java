@@ -3,8 +3,8 @@ package net.rensik.strangeworlds.poc;
 import dev.galacticraft.dynamicdimensions.api.DynamicDimensionRegistry;
 import dev.galacticraft.dynamicdimensions.api.PlayerRemover;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
@@ -19,8 +19,13 @@ public final class DimensionLifecycleGameTests {
     private static final ResourceLocation TEST_WORLD_ID =
             ResourceLocation.fromNamespaceAndPath(StrangeWorldsPoc.MOD_ID, "lifecycle_test_world");
 
-    @GameTest(template = "empty", timeoutTicks = 20)
-    public void createUnloadReloadPreservesWorldData(GameTestHelper helper) {
+    @GameTest(
+            template = "minecraft:dimensionlifecyclegametests.empty",
+            templateNamespace = StrangeWorldsPoc.MOD_ID,
+            timeoutTicks = 100)
+    public static void createUnloadReloadPreservesWorldData(GameTestHelper helper) {
+        System.out.println("[STRANGE_WORLDS_POC] lifecycle test STARTED");
+
         MinecraftServer server = helper.getLevel().getServer();
         DynamicDimensionRegistry registry = DynamicDimensionRegistry.from(server);
         StrangeWorldsPoc.WorldCatalogData catalog = StrangeWorldsPoc.getWorldCatalog(server);
@@ -72,7 +77,10 @@ public final class DimensionLifecycleGameTests {
                     helper.assertTrue(registry.deleteDynamicDimension(TEST_WORLD_ID, PlayerRemover.DEFAULT),
                             "GameTest cleanup should delete its temporary dimension.");
                     catalog.forget(TEST_WORLD_ID);
-                    helper.runAfterDelay(1, helper::succeed);
+                    helper.runAfterDelay(1, () -> {
+                        System.out.println("[STRANGE_WORLDS_POC] lifecycle test PASSED");
+                        helper.succeed();
+                    });
                 });
             });
         });
