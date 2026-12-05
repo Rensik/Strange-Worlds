@@ -12,6 +12,8 @@ on:
       - 'gradle.properties'
       - 'settings.gradle'
       - 'src/**'
+      - '.gitmodules'
+      - 'external/**'
       - '.github/workflows/dynamic-dimensions-poc.yml'
 
 permissions:
