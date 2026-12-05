@@ -1,13 +1,70 @@
-# Strange-Worlds
+# Strange Worlds
 
 A Minecraft mod about strange dimensions, dimensional convergence, exploration, research, and emergent gameplay.
 
 ## Project documentation
 
 - [Documentation index](docs/README.md)
-- [Design specifications](docs/design/README.md)
 - [Current design baseline — v0.3](docs/design/Strange_Worlds_Design_Specification_v0.3.md)
-- [Previous design baseline — v0.2](docs/design/Strange_Worlds_Design_Specification_v0.2.md)
-- [Original design baseline — v0.1](docs/design/Strange_Worlds_Design_Specification_v0.1.md)
+- [Technical architecture proposal](docs/implementation/technical-architecture-proposal-v0.1.md)
+- [Existing resource and library audit](docs/implementation/resource-audit-v0.1.md)
 
-The project is currently in the design phase. The specifications record confirmed decisions separately from unresolved design questions.
+## Isolated technical prototype
+
+This branch contains the first runtime-dimension proof-of-concept. It is deliberately separate from the main branch and is not the production mod implementation.
+
+- Minecraft 1.21.1
+- NeoForge 21.1.268
+- Java 21
+- NeoForge ModDevGradle
+- Dynamic Dimensions 0.10.0 source (MIT), pinned to upstream commit `cb83d221d3b6688dab267bafe496cf34f349846a`
+
+The Dynamic Dimensions source is pinned as a Git submodule at `external/DynamicDimensions`. The root Gradle build builds its NeoForge jar from that source before compiling this prototype. This avoids reliance on the currently unavailable Galacticraft/Terra Maven host and keeps the dependency source and version reproducible.
+
+### Commands
+
+Run these commands in a development world with permission level 2:
+
+- `/swpoc create` — create the sample dynamic dimension, or load it if it is already known.
+- `/swpoc visit` — teleport into the sample world.
+- `/swpoc unload` — save and unload the sample world.
+- `/swpoc load` — restore a previously created sample world.
+- `/swpoc status` — report whether the world is known and currently loaded.
+
+The sample world uses a desert biome source with the Overworld noise settings. This isolates biome-source customization while keeping the first prototype small.
+
+### Automated test
+
+`./gradlew runGameTestServer` creates a dynamic dimension, checks its biome source, writes and saves a marker block, unloads and reloads the dimension, verifies the marker survived, checks catalog serialization, and deletes only the temporary test dimension.
+
+### Restart test
+
+Dynamic Dimensions does **not** persist its own list of created dimensions across restarts. The POC stores dimension IDs and their generation-profile IDs in a mod-owned `SavedData` catalog attached to the Overworld. A `DynamicDimensionLoadCallback` reads that catalog and explicitly reloads each known dimension with its recorded profile.
+
+Manual restart check:
+1. Clone with `git clone --recurse-submodules`, or run `git submodule update --init --recursive` in an existing checkout.
+2. Start a fresh development world.
+3. Run `/swpoc create`, then `/swpoc visit`.
+4. Place a distinctive block and record its coordinates.
+5. Leave the dimension, then stop the server normally.
+6. Restart the same save.
+7. Run `/swpoc status`; it should report `known=true, loaded=true` because the mod-owned catalog restores it.
+8. Visit the dimension and verify the block remains.
+
+### Known limitations
+
+- This is a single fixed sample dimension, not the final arbitrary world catalog.
+- The generator reuses the Overworld noise settings and changes the biome source to desert. It does not yet implement Strange Worlds' different physical laws.
+- Dedicated-server multiplayer synchronization and multiple simultaneous dynamic worlds still require manual verification.
+- No production gameplay, portal, convergence, or sponge systems are included.
+- Dynamic Dimensions uses internal Minecraft access and must be evaluated for compatibility and long-term maintenance before approval as a permanent dependency.
+
+## Build
+
+Requirements: Java 21 and Git with submodules initialized.
+
+```sh
+git submodule update --init --recursive
+./gradlew build
+./gradlew runGameTestServer
+```
