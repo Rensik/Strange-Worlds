@@ -60,9 +60,9 @@ jobs:
           motd=Strange Worlds restart persistence test
           EOF
           rm -rf run/restart-test/restart-world run/restart-test/restart-world_nether run/restart-test/restart-world_the_end
-          ./gradlew --no-daemon --console=plain -Dstrangeworlds.restartTest=prepare runServer 2>&1 | tee restart-prepare.log
+          timeout 240s ./gradlew --no-daemon --console=plain -Dstrangeworlds.restartTest=prepare runServer 2>&1 | tee restart-prepare.log
           grep -Fq "[STRANGE_WORLDS_POC] restart persistence PREPARED" restart-prepare.log
-          ./gradlew --no-daemon --console=plain -Dstrangeworlds.restartTest=verify runServer 2>&1 | tee restart-verify.log
+          timeout 240s ./gradlew --no-daemon --console=plain -Dstrangeworlds.restartTest=verify runServer 2>&1 | tee restart-verify.log
           grep -Fq "[STRANGE_WORLDS_POC] restart persistence PASSED" restart-verify.log
       - name: Upload prototype mod
         uses: actions/upload-artifact@v4
