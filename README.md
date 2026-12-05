@@ -35,7 +35,7 @@ The sample world uses a desert biome source with the Overworld noise settings. T
 
 ### Automated test
 
-`./gradlew runGameTestServer` creates a dynamic dimension, checks its biome source, writes and saves a marker block, unloads and reloads the dimension, verifies the marker survived, checks catalog serialization, and deletes only the temporary test dimension.
+`./gradlew runGameTestServer` runs the lifecycle test: it creates a dynamic dimension, checks its biome source, writes and saves a marker block, unloads and reloads the dimension, verifies the marker survived, checks catalog serialization, and deletes only the temporary test dimension. The test is registered through `RegisterGameTestsEvent`; its method is static and explicitly declares the mod namespace. It emits STARTED and PASSED markers. CI requires both markers, so a server launch that exits successfully without running the test is treated as a failure.
 
 ### Restart test
 
@@ -55,7 +55,8 @@ Manual restart check:
 
 - This is a single fixed sample dimension, not the final arbitrary world catalog.
 - The generator reuses the Overworld noise settings and changes the biome source to desert. It does not yet implement Strange Worlds' different physical laws.
-- Dedicated-server multiplayer synchronization and multiple simultaneous dynamic worlds still require manual verification.
+- The automated lifecycle test currently covers create, biome lookup, save, unload, reload, marker persistence, catalog serialization, and cleanup within one server process. Full process-restart persistence still requires the manual check below.
+- Dedicated-server multiplayer synchronization and multiple simultaneous dynamic worlds still require verification.
 - No production gameplay, portal, convergence, or sponge systems are included.
 - Dynamic Dimensions uses internal Minecraft access and must be evaluated for compatibility and long-term maintenance before approval as a permanent dependency.
 
