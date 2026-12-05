@@ -20,7 +20,7 @@ public final class DimensionLifecycleGameTests {
             ResourceLocation.fromNamespaceAndPath(StrangeWorldsPoc.MOD_ID, "lifecycle_test_world");
 
     @GameTest(
-            template = "dimensionlifecyclegametests.empty",
+            template = "empty",
             templateNamespace = "minecraft",
             timeoutTicks = 100)
     public static void createUnloadReloadPreservesWorldData(GameTestHelper helper) {
