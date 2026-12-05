@@ -3,6 +3,7 @@ package net.rensik.strangeworlds.poc;
 import dev.galacticraft.dynamicdimensions.api.DynamicDimensionRegistry;
 import dev.galacticraft.dynamicdimensions.api.PlayerRemover;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -22,6 +23,8 @@ public final class DimensionLifecycleGameTests {
     public void createUnloadReloadPreservesWorldData(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         DynamicDimensionRegistry registry = DynamicDimensionRegistry.from(server);
+        StrangeWorldsPoc.WorldCatalogData catalog = StrangeWorldsPoc.getWorldCatalog(server);
+        catalog.remember(TEST_WORLD_ID, StrangeWorldsPoc.SAMPLE_PROFILE);
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, TEST_WORLD_ID);
         BlockPos marker = new BlockPos(0, 100, 0);
 
@@ -46,8 +49,13 @@ public final class DimensionLifecycleGameTests {
 
             helper.runAfterDelay(1, () -> {
                 helper.assertTrue(server.getLevel(key) == null, "Unloaded dimension should no longer be active.");
-                helper.assertTrue(registry.dynamicDimensionExists(key),
-                        "The dynamic dimension identity should remain registered after unload.");
+                helper.assertTrue(catalog.contains(TEST_WORLD_ID),
+                        "The mod-owned catalog must retain the dimension identity after unload.");
+                CompoundTag encoded = catalog.save(new CompoundTag(), server.registryAccess());
+                StrangeWorldsPoc.WorldCatalogData decoded =
+                        StrangeWorldsPoc.WorldCatalogData.load(encoded, server.registryAccess());
+                helper.assertTrue(decoded.contains(TEST_WORLD_ID),
+                        "The world catalog must serialize and deserialize its world identity.");
 
                 ServerLevel restored = registry.loadDynamicDimension(
                         TEST_WORLD_ID,
@@ -63,6 +71,7 @@ public final class DimensionLifecycleGameTests {
 
                     helper.assertTrue(registry.deleteDynamicDimension(TEST_WORLD_ID, PlayerRemover.DEFAULT),
                             "GameTest cleanup should delete its temporary dimension.");
+                    catalog.forget(TEST_WORLD_ID);
                     helper.runAfterDelay(1, helper::succeed);
                 });
             });
